@@ -1,0 +1,58 @@
+<svg viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg" font-family="monospace" role="img" aria-label="Attack latency rises for the vulnerable endpoint and stays flat for the patched endpoint">
+  <defs>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <style>
+    .axis { stroke: #32456c; stroke-width: 1; }
+    .grid { stroke: #1b2740; stroke-width: 1; }
+    .label { fill: #8ca0c7; font-size: 11px; }
+    .title { fill: #e7f1ff; font-size: 13px; font-weight: 700; }
+    .vuln { stroke: #ff3d81; stroke-width: 2.25; fill: none; filter: url(#glow); }
+    .safe { stroke: #39ff88; stroke-width: 2.25; fill: none; filter: url(#glow); }
+    .dot-vuln { fill: #ff3d81; }
+    .dot-safe { fill: #39ff88; }
+  </style>
+  <rect x="0" y="0" width="680" height="400" fill="#0a0e18"/>
+  <rect x="20" y="10" width="640" height="370" fill="#121a2c" stroke="#243252"/>
+  <text x="40" y="30" class="title">attack latency per recovered pin position</text>
+  <line x1="56" y1="324.0" x2="660" y2="324.0" class="grid"/>
+  <text x="48" y="328.0" text-anchor="end" class="label">0</text>
+  <line x1="56" y1="249.5" x2="660" y2="249.5" class="grid"/>
+  <text x="48" y="253.5" text-anchor="end" class="label">5</text>
+  <line x1="56" y1="175.0" x2="660" y2="175.0" class="grid"/>
+  <text x="48" y="179.0" text-anchor="end" class="label">10</text>
+  <line x1="56" y1="100.5" x2="660" y2="100.5" class="grid"/>
+  <text x="48" y="104.5" text-anchor="end" class="label">15</text>
+  <line x1="56" y1="26.0" x2="660" y2="26.0" class="grid"/>
+  <text x="48" y="30.0" text-anchor="end" class="label">20</text>
+  <line x1="56" y1="26" x2="56" y2="324" class="axis"/>
+  <line x1="56" y1="324" x2="660" y2="324" class="axis"/>
+  <text x="14" y="175.0" text-anchor="middle" class="label" transform="rotate(-90 14 175.0)">median ms</text>
+  <text x="56.0" y="342" text-anchor="middle" class="label">pos 0</text>
+  <text x="176.8" y="342" text-anchor="middle" class="label">pos 1</text>
+  <text x="297.6" y="342" text-anchor="middle" class="label">pos 2</text>
+  <text x="418.4" y="342" text-anchor="middle" class="label">pos 3</text>
+  <text x="539.2" y="342" text-anchor="middle" class="label">pos 4</text>
+  <text x="660.0" y="342" text-anchor="middle" class="label">pos 5</text>
+  <polyline class="vuln" points="56.0,264.5 176.8,216.7 297.6,163.8 418.4,118.4 539.2,69.5 660.0,28.8"/>
+  <polyline class="safe" points="56.0,314.0 176.8,315.2 297.6,313.9 418.4,311.6 539.2,313.3 660.0,314.5"/>
+  <circle cx="56.0" cy="264.5" r="3.5" class="dot-vuln"/>
+  <circle cx="176.8" cy="216.7" r="3.5" class="dot-vuln"/>
+  <circle cx="297.6" cy="163.8" r="3.5" class="dot-vuln"/>
+  <circle cx="418.4" cy="118.4" r="3.5" class="dot-vuln"/>
+  <circle cx="539.2" cy="69.5" r="3.5" class="dot-vuln"/>
+  <circle cx="660.0" cy="28.8" r="3.5" class="dot-vuln"/>
+  <circle cx="56.0" cy="314.0" r="3.5" class="dot-safe"/>
+  <circle cx="176.8" cy="315.2" r="3.5" class="dot-safe"/>
+  <circle cx="297.6" cy="313.9" r="3.5" class="dot-safe"/>
+  <circle cx="418.4" cy="311.6" r="3.5" class="dot-safe"/>
+  <circle cx="539.2" cy="313.3" r="3.5" class="dot-safe"/>
+  <circle cx="660.0" cy="314.5" r="3.5" class="dot-safe"/>
+  <line x1="56" y1="362" x2="74" y2="362" class="vuln"/>
+  <text x="80" y="366" class="label">/check-vulnerable (early-exit)</text>
+  <line x1="56" y1="384" x2="74" y2="384" class="safe"/>
+  <text x="80" y="388" class="label">/check-attack-patched (constant-time)</text>
+</svg>

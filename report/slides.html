@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIN Timing Lab — Slides</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e18; --bg-raised:#121a2c; --bg-deep:#070a12;
+    --line:#243252; --line-strong:#32456c;
+    --ink:#e7f1ff; --ink-soft:#8ca0c7;
+    --green:#39ff88; --green-soft:#163325;
+    --pink:#ff3d81; --pink-soft:#3a1324;
+    --cyan:#3ad9ff;
+    --display:'VT323',monospace; --body:'Space Mono',monospace; --pixel:'Press Start 2P',monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;color:var(--ink);font:400 clamp(16px,1.5vw + .4rem,21px)/1.55 var(--body);
+    background:
+      linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 34px,
+      linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/34px 100%,
+      var(--bg);
+  }
+  code{font:.85em var(--body);color:var(--cyan)}
+  section{
+    min-height:92vh;padding:7vw 9vw;border-bottom:2px solid var(--line-strong);
+    display:flex;flex-direction:column;justify-content:center;position:relative;
+  }
+  section::before{
+    content:"";position:absolute;top:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--pink),var(--cyan),var(--green));
+  }
+  .kicker{
+    font:700 .68em/1 var(--pixel);letter-spacing:.04em;color:var(--green);
+    display:flex;gap:10px;align-items:center;margin:0 0 1.1em;
+  }
+  .kicker::before{content:"$";color:var(--pink)}
+  h1{font:400 2.1em/1.15 var(--display);margin:0 0 .4em;max-width:16ch;letter-spacing:.01em;color:var(--ink);text-shadow:2px 2px 0 var(--pink-soft)}
+  p,li{max-width:32em;margin:.5em 0;color:var(--ink-soft)}
+  strong{color:var(--green);font-weight:700}
+  pre{
+    font:.72em/1.6 var(--body);background:var(--bg-deep);color:#bcd6ff;
+    padding:1em 1.2em;overflow:auto;max-width:36em;margin:1em 0;
+    border:1px solid var(--line-strong);border-left:3px solid var(--cyan);
+  }
+  pre .c{color:var(--ink-soft)}
+  img{width:min(100%,760px);display:block;margin-top:.8em;border:1px solid var(--line-strong);background:var(--bg-deep)}
+  ul.routes,ol.demo{list-style:none;padding:0;margin:0}
+  ul.routes li{
+    font:.7em var(--body);border:1px dashed var(--line-strong);padding:.8em 1.1em;margin:.6em 0;
+    display:flex;gap:.6em;flex-wrap:wrap;align-items:baseline;background:var(--bg-raised);
+  }
+  ul.routes li span.path{color:var(--ink)}
+  ul.routes li span.path.vuln{color:var(--pink)}
+  ul.routes li span.path.safe{color:var(--green)}
+  ul.routes li span.desc{font:.95em var(--body);color:var(--ink-soft)}
+  ol.demo{counter-reset:step}
+  ol.demo li{
+    counter-increment:step;position:relative;padding-left:2.2em;margin:.8em 0;color:var(--ink-soft);
+  }
+  ol.demo li::before{
+    content:counter(step);position:absolute;left:0;top:-.1em;
+    font:700 .85em var(--pixel);color:var(--cyan);
+  }
+  .result{
+    display:grid;grid-template-columns:8.5em 1fr 4em;gap:.7em;align-items:center;margin:.5em 0;
+    font:.75em var(--body);
+  }
+  .result .tag.vuln{color:var(--pink)}
+  .result .tag.safe{color:var(--green)}
+  .result .track{background:var(--bg-deep);height:.7em;border:1px solid var(--line-strong)}
+  .result .bar{height:100%}
+  .result .bar.vuln{background:var(--pink);width:98%;box-shadow:0 0 8px var(--pink)}
+  .result .bar.safe{background:var(--green);width:5%;box-shadow:0 0 8px var(--green)}
+  details{margin-top:.6em}
+  details summary{cursor:pointer;color:var(--cyan);font:700 .72em var(--pixel)}
+
+  @media print{
+    @page{size:landscape;margin:0}
+    :root{
+      --bg:#ffffff; --bg-raised:#f3f3f3; --bg-deep:#eee;
+      --line:#dadada; --line-strong:#bbb;
+      --ink:#10141c; --ink-soft:#44506a;
+      --green:#0e7a44; --pink:#9c1d4e; --cyan:#0d6e8c;
+    }
+    body{background:#fff !important}
+    body::before{display:none}
+    section{height:100vh;break-after:page;border:0}
+    section::before{background:linear-gradient(90deg,var(--pink),var(--cyan),var(--green))}
+    section:last-child{break-after:auto}
+    h1{text-shadow:none}
+    .result .bar.vuln,.result .bar.safe{box-shadow:none}
+  }
+</style>
+</head>
+<body>
+
+<section>
+  <p class="kicker">pin_timing_lab.exe</p>
+  <h1>A six-digit secret, recovered by stopwatch.</h1>
+  <p>We built a login check with a classic timing leak, wrote an attack that recovers a hidden PIN from nothing but response latency, then showed the same attack failing against the fix.</p>
+</section>
+
+<section>
+  <p class="kicker">why_this_leaks</p>
+  <h1>Same rejection, different amount of work</h1>
+  <p>An early-exit comparison stops at the first wrong character:</p>
+  <pre><span class="c">for</span> a, b <span class="c">in</span> zip(guess, secret):
+    <span class="c">if</span> a != b: <span class="c">return</span> False
+<span class="c">return</span> True</pre>
+  <p>A guess that gets one character further in takes a little longer to reject. We don't need to see the secret &mdash; we can measure it, one character at a time.</p>
+</section>
+
+<section>
+  <p class="kicker">what_we_built</p>
+  <h1>Two checkers, one attack</h1>
+  <ul class="routes">
+    <li><span class="path">/check-patched</span><span class="desc">the original public-PIN demo, used by the form and the in-process benchmark</span></li>
+    <li><span class="path vuln">/check-vulnerable</span><span class="desc">early-exit comparison, guarding a hidden random PIN &mdash; the one we attack</span></li>
+    <li><span class="path safe">/check-attack-patched</span><span class="desc">hmac.compare_digest, guarding its own hidden random PIN &mdash; the one that holds</span></li>
+  </ul>
+  <p><code>attack.py</code> recovers a PIN using only HTTP response timing, digit by digit, without ever reading either secret.</p>
+</section>
+
+<section>
+  <p class="kicker">the_result</p>
+  <h1>It works, then it doesn't</h1>
+  <img src="attack_chart.svg" alt="Chart: latency rises from 4ms to nearly 20ms for the vulnerable endpoint as each correct digit is recovered; the patched endpoint stays flat near 0.6-0.8ms">
+  <div class="result"><span class="tag vuln">early-exit</span><div class="track"><div class="bar vuln"></div></div><span>19.8ms</span></div>
+  <div class="result"><span class="tag safe">constant-time</span><div class="track"><div class="bar safe"></div></div><span>0.6ms</span></div>
+  <p><strong>Vulnerable:</strong> we recovered the full PIN in 420 requests, and the server accepted it. <strong>Patched:</strong> the same script, run the same way, came back wrong &mdash; and was rejected.</p>
+</section>
+
+<section>
+  <p class="kicker">why_it_needs_a_delay</p>
+  <h1>Scaling up a real signal, not inventing one</h1>
+  <p>On real hardware, an early-exit comparison differs by only nanoseconds per character &mdash; enough for our in-process benchmark to see, but invisible once a request goes over HTTP and picks up normal network and OS jitter.</p>
+  <p><code>leaky_compare()</code> adds a small, fixed, disclosed 3ms delay per matched character, so the same real phenomenon stays observable over a real round trip. The attack script has no way to see this delay or anything else happening server-side &mdash; it only times the round trip, exactly as an outside attacker would have to.</p>
+</section>
+
+<section>
+  <p class="kicker">how_well_demo_it</p>
+  <h1>What we'll show live</h1>
+  <ol class="demo">
+    <li>Open the page. Show the patched checker accepting and rejecting the public PIN.</li>
+    <li>Click <strong>Run benchmark</strong>; point out early-exit rising, patched staying flat.</li>
+    <li>Run <code>attack.py --endpoint /check-vulnerable</code> live, and narrate the digits locking in.</li>
+    <li>Run it again against <code>/check-attack-patched</code>; show it fails.</li>
+  </ol>
+  <p>Question we're ready for: why does the vulnerable endpoint need an artificial delay to be attackable over HTTP, and why doesn't that make the attack fake?</p>
+</section>
+
+</body>
+</html>
