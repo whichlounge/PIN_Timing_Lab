@@ -8,6 +8,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<!--
+  The interactive parts of this page (the PIN checker, the benchmark, the
+  live activity feed, the guided tour, and the toast notifications) are
+  built as React components -- see the <script type="text/babel"> block at
+  the bottom. The static chrome around them (hero, mission copy, the attack
+  write-up, the footer) stays plain HTML, since it has no state and a
+  framework would add nothing but overhead to it.
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.25.6/babel.min.js"></script>
 <style>
   :root{
     --bg:#0a0e18;
@@ -365,31 +376,14 @@
     <span class="num">🔓 MISSION_01</span>
     <h2>Try the patched checker</h2>
     <p>This one's already fixed. Try our public demo PIN <strong>482617</strong>, then change a digit and see what we tell you.</p>
-    <div class="panel">
-      <form id="check">
-        <div class="field">
-          <label for="pin">Six-digit PIN</label>
-          <input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="482617" required>
-        </div>
-        <button>🔑 Check PIN</button>
-      </form>
-      <p id="answer" role="status"></p>
-    </div>
+    <div class="panel" id="checker-root"></div>
   </section>
 
   <section id="bench" class="m-yellow">
     <span class="num">📊 MISSION_02</span>
     <h2>Run the live benchmark</h2>
     <p>We measure three fixed wrong guesses against both comparison functions, with no network in the way. Watch where the mismatch sits, and watch the early-exit time rise as it moves toward the end.</p>
-    <div class="panel">
-      <button id="run" class="ghost">▶ Run benchmark</button>
-      <p id="status" role="status"></p>
-      <div id="chart" hidden aria-label="Paired timing bars, one pair per guess"></div>
-      <table id="results" hidden>
-        <thead><tr><th scope="col">First mismatch</th><th scope="col">Early exit</th><th scope="col">Patched</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
+    <div class="panel" id="bench-root"></div>
   </section>
 
   <section id="attack" class="m-pink">
@@ -436,47 +430,27 @@ python3 attack/attack.py --endpoint /check-attack-patched</pre>
   <section id="activity">
     <span class="num">📡 MISSION_05</span>
     <h2>Watch it happen, live</h2>
-    <p>Every check against the patched login in step 01 gets written to a small on-disk log and tied to a session<span class="info-wrap"><button class="info" type="button" aria-label="What's a session cookie?">?</button><span class="info-pop">A random id we set as a cookie the first time you load this page, so repeated attempts from the same browser can be told apart from everyone else's.</span></span> cookie set the moment you opened this page. Five wrong PINs in a row locks that session out for 30 seconds &mdash; the thing a constant-time comparison alone doesn't stop. Try it above, or open this page in a second tab to watch a second row show up.</p>
-    <div class="panel">
-      <p class="session-badge"><span class="dot"></span>player id: <code id="session-id">&hellip;</code></p>
-      <ul class="feed" id="feed"><li class="feed-empty">No attempts logged yet &mdash; try the checker in step 01.</li></ul>
-    </div>
+    <p>Every check against the patched login in step 01 gets written to a small on-disk log and tied to a session<span class="info-wrap"><button class="info" type="button" aria-label="What's a session cookie?">?</button><span class="info-pop">A random id we set as a cookie the first time you load this page, so repeated attempts from the same browser can be told apart from everyone else's.</span></span> cookie set the moment you opened this page. Five wrong PINs in a row locks that session out for 30 seconds &mdash; the thing a constant-time comparison alone doesn't stop. Try it above, or open this page in a private window (ordinary tabs share one cookie jar, so they're still the same session) to watch a second row show up.</p>
+    <div class="panel" id="activity-root"></div>
   </section>
 
 </main>
 
 <footer>
-  Built for our side-channel analysis assignment. Full write-up, the threat model, and the rest of our test results are in <code>README.md</code>.
+  Built for CS-3002 Information Security &mdash; team i242105, i242078, i242103. Full write-up, the threat model, and the rest of our test results are in <code>README.md</code>, in the <a href="https://github.com/whichlounge/PIN_Timing_Lab" target="_blank" rel="noopener">repo</a>.
   <a href="#" id="replay-tour">Replay the guided tour</a>
   <br><br>&gt; connection closed. nice work, operator.
 </footer>
 
-<div class="tour-backdrop" id="tour-backdrop" hidden></div>
-<div class="tour" id="tour" hidden role="dialog" aria-label="Guided tour">
-  <p class="step" id="tour-step"></p>
-  <div class="dots" id="tour-dots"></div>
-  <p id="tour-text"></p>
-  <div class="actions">
-    <button class="ghost" id="tour-skip" type="button">Skip</button>
-    <button id="tour-next" type="button">Next</button>
-  </div>
-</div>
+<div id="tour-root"></div>
 
 <div id="toast-host" aria-live="polite"></div>
 
 <script>
 const find = id => document.getElementById(id);
 
-// ---- achievement toasts ----
-function toast(text, kind) {
-  const el = document.createElement('div');
-  el.className = 'toast' + (kind === 'bad' ? ' bad' : '');
-  el.textContent = text;
-  find('toast-host').append(el);
-  setTimeout(() => el.remove(), 2800);
-}
-
-// ---- mission-progress bar ----
+// ---- mission-progress bar (plain JS: no state to speak of, a framework
+// would be pure overhead for one scroll listener) ----
 function updateProgress() {
   const main = document.querySelector('main');
   const total = main.offsetHeight - window.innerHeight;
@@ -504,7 +478,14 @@ async function post(path, body) {
   return data;
 }
 
+function getCookie(name) {
+  const match = document.cookie.split('; ').find(row => row.startsWith(name + '='));
+  return match ? match.split('=')[1] : null;
+}
+
 // ---- tooltips: click to open, click elsewhere or Escape to close ----
+// (also plain JS -- three static buttons with one bit of toggle state each,
+// not worth a component.)
 document.querySelectorAll('.info').forEach(button => {
   button.addEventListener('click', event => {
     event.stopPropagation();
@@ -523,151 +504,199 @@ document.addEventListener('keydown', event => {
   }
 });
 
-// ---- session badge + live activity feed ----
-function getCookie(name) {
-  const match = document.cookie.split('; ').find(row => row.startsWith(name + '='));
-  return match ? match.split('=')[1] : null;
+// ---- a tiny event bus so independently-mounted React roots (the checker,
+// the toast host, the activity feed) can talk to each other without
+// wiring up a shared store for three cross-component signals. ----
+function pushToast(text, kind) {
+  window.dispatchEvent(new CustomEvent('pinlab-toast', {detail: {text, kind}}));
 }
-const mySession = getCookie('pinlab_session');
-if (mySession) find('session-id').textContent = mySession;
-
-async function refreshFeed() {
-  const feed = find('feed');
-  let rows;
-  try {
-    rows = (await (await fetch('/activity')).json()).rows;
-  } catch (error) {
-    return; // server not reachable this tick -- leave the last known feed in place
-  }
-  feed.replaceChildren();
-  if (!rows.length) {
-    const li = document.createElement('li');
-    li.className = 'feed-empty';
-    li.textContent = 'No attempts logged yet — try the checker in step 01.';
-    feed.append(li);
-    return;
-  }
-  for (const row of rows) {
-    const li = document.createElement('li');
-    const time = document.createElement('span');
-    time.className = 't';
-    time.textContent = new Date(row.ts * 1000).toLocaleTimeString();
-    const who = document.createElement('span');
-    who.className = 'r';
-    who.textContent = row.session === mySession ? 'you' : row.session.slice(0, 12);
-    const outcome = document.createElement('span');
-    outcome.className = 'outcome ' + (row.accepted ? 'yes' : 'no');
-    outcome.textContent = row.accepted ? 'accepted' : 'rejected';
-    li.append(time, who, outcome);
-    feed.append(li);
-  }
+function requestFeedRefresh() {
+  window.dispatchEvent(new CustomEvent('pinlab-refresh-feed'));
 }
-refreshFeed();
-setInterval(refreshFeed, 2500);
+</script>
 
-// ---- checker form, including the lockout countdown ----
-let lockTimer = null;
-find('check').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (lockTimer) return;
-  const button = event.currentTarget.querySelector('button');
-  button.disabled = true;
-  const answer = find('answer');
-  answer.classList.remove('alert');
-  try {
-    const result = await post('/check-patched', {pin: find('pin').value});
-    answer.textContent = result.accepted ? 'ACCESS GRANTED.' : 'ACCESS DENIED.';
-    answer.dataset.state = result.accepted ? 'yes' : 'no';
-    toast(result.accepted ? '✓ ACCESS GRANTED +10 XP' : '✕ ACCESS DENIED', result.accepted ? 'good' : 'bad');
-    button.disabled = false;
-  } catch (error) {
-    if (error.status === 429) {
-      let remaining = Math.ceil(error.data.retry_after);
-      answer.dataset.state = 'no';
-      answer.classList.add('alert');
-      toast('⚠ INTRUSION LOCKOUT TRIGGERED', 'bad');
-      const tick = () => {
-        answer.textContent = 'LOCKED OUT — retry in ' + remaining + 's.';
-        remaining -= 1;
-        if (remaining < 0) {
-          clearInterval(lockTimer);
-          lockTimer = null;
-          answer.textContent = 'Lockout cleared. Try again.';
-          answer.removeAttribute('data-state');
-          answer.classList.remove('alert');
-          button.disabled = false;
-        }
-      };
-      tick();
-      lockTimer = setInterval(tick, 1000);
-    } else {
-      answer.textContent = error.message;
-      answer.removeAttribute('data-state');
-      button.disabled = false;
-    }
-  }
-  refreshFeed();
-});
+<script type="text/babel" data-presets="react">
+const {useState, useEffect, useRef} = React;
 
-find('run').addEventListener('click', async () => {
-  find('run').disabled = true;
-  find('results').hidden = true;
-  find('chart').hidden = true;
-  find('status').textContent = 'Measuring...';
-  try {
-    const result = await post('/benchmark');
-    const body = find('results').tBodies[0];
-    body.replaceChildren();
-    const chart = find('chart');
-    chart.replaceChildren();
-    const maxTime = Math.max(1, ...result.rows.flatMap(item => [item.early, item.patched]));
-    for (const item of result.rows) {
-      const mismatch = [...item.guess].findIndex((digit, index) => digit !== '482617'[index]);
-      const heading = document.createElement('div');
-      heading.className = 'guess-head';
-      const label = document.createElement('span');
-      label.className = 'label';
-      label.textContent = item.label;
-      const digits = document.createElement('span');
-      digits.className = 'digits';
-      const mark = document.createElement('mark');
-      mark.textContent = item.guess[mismatch];
-      digits.append(item.guess.slice(0, mismatch), mark, item.guess.slice(mismatch + 1));
-      heading.append(label, digits);
-      chart.append(heading);
-      for (const [name, value, style] of [['early exit', item.early, 'vuln'], ['patched', item.patched, 'safe']]) {
-        const series = document.createElement('div');
-        series.className = 'series';
-        const tag = document.createElement('span');
-        tag.className = 'tag';
-        tag.textContent = name;
-        const track = document.createElement('div');
-        track.className = 'track';
-        const bar = document.createElement('div');
-        bar.className = 'bar ' + style;
-        bar.style.width = (100 * value / maxTime) + '%';
-        track.append(bar);
-        const number = document.createElement('span');
-        number.className = 'val';
-        number.textContent = value.toFixed(1) + ' ns';
-        series.append(tag, track, number);
-        chart.append(series);
-      }
-      const row = body.insertRow();
-      for (const value of [item.label + ' (' + item.guess + ')',
-        item.early.toFixed(1), item.patched.toFixed(1)]) {
-        row.insertCell().textContent = value;
+// ---- MISSION_01: the PIN checker, including the lockout countdown ----
+function PinChecker() {
+  const [pin, setPin] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [state, setState] = useState(null); // null | 'yes' | 'no'
+  const [alert, setAlert] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const lockTimer = useRef(null);
+
+  useEffect(() => () => { if (lockTimer.current) clearInterval(lockTimer.current); }, []);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (locked) return;
+    setBusy(true);
+    setAlert(false);
+    try {
+      const result = await post('/check-patched', {pin});
+      setAnswer(result.accepted ? 'ACCESS GRANTED.' : 'ACCESS DENIED.');
+      setState(result.accepted ? 'yes' : 'no');
+      pushToast(result.accepted ? '✓ ACCESS GRANTED +10 XP' : '✕ ACCESS DENIED', result.accepted ? 'good' : 'bad');
+      setBusy(false);
+    } catch (error) {
+      if (error.status === 429) {
+        let remaining = Math.ceil(error.data.retry_after);
+        setState('no');
+        setAlert(true);
+        setLocked(true);
+        pushToast('⚠ INTRUSION LOCKOUT TRIGGERED', 'bad');
+        const tick = () => {
+          setAnswer('LOCKED OUT — retry in ' + remaining + 's.');
+          remaining -= 1;
+          if (remaining < 0) {
+            clearInterval(lockTimer.current);
+            lockTimer.current = null;
+            setAnswer('Lockout cleared. Try again.');
+            setState(null);
+            setAlert(false);
+            setLocked(false);
+            setBusy(false);
+          }
+        };
+        tick();
+        lockTimer.current = setInterval(tick, 1000);
+      } else {
+        setAnswer(error.message);
+        setState(null);
+        setBusy(false);
       }
     }
-    find('results').hidden = false;
-    chart.hidden = false;
-    find('status').textContent = 'Benchmark complete.';
-  } catch (error) {
-    find('status').textContent = error.message;
-  } finally {
-    find('run').disabled = false;
+    requestFeedRefresh();
   }
-});
+
+  return (
+    <React.Fragment>
+      <form id="check" onSubmit={handleSubmit}>
+        <div className="field">
+          <label htmlFor="pin">Six-digit PIN</label>
+          <input id="pin" inputMode="numeric" pattern="[0-9]{6}" maxLength="6"
+                 placeholder="482617" required value={pin}
+                 onChange={event => setPin(event.target.value)} />
+        </div>
+        <button disabled={busy}>🔑 Check PIN</button>
+      </form>
+      <p id="answer" role="status" data-state={state || undefined} className={alert ? 'alert' : ''}>{answer}</p>
+    </React.Fragment>
+  );
+}
+
+// ---- MISSION_02: the live benchmark ----
+function Benchmark() {
+  const [status, setStatus] = useState('');
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function run() {
+    setBusy(true);
+    setRows(null);
+    setStatus('Measuring...');
+    try {
+      const result = await post('/benchmark');
+      setRows(result.rows);
+      setStatus('Benchmark complete.');
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const maxTime = rows ? Math.max(1, ...rows.flatMap(item => [item.early, item.patched])) : 1;
+
+  return (
+    <React.Fragment>
+      <button id="run" className="ghost" onClick={run} disabled={busy}>▶ Run benchmark</button>
+      <p id="status" role="status">{status}</p>
+      <div id="chart" hidden={!rows} aria-label="Paired timing bars, one pair per guess">
+        {rows && rows.map((item, i) => {
+          const mismatch = [...item.guess].findIndex((digit, index) => digit !== '482617'[index]);
+          return (
+            <React.Fragment key={i}>
+              <div className="guess-head">
+                <span className="label">{item.label}</span>
+                <span className="digits">
+                  {item.guess.slice(0, mismatch)}
+                  <mark>{item.guess[mismatch]}</mark>
+                  {item.guess.slice(mismatch + 1)}
+                </span>
+              </div>
+              {[['early exit', item.early, 'vuln'], ['patched', item.patched, 'safe']].map(([name, value, style]) => (
+                <div className="series" key={name}>
+                  <span className="tag">{name}</span>
+                  <div className="track"><div className={'bar ' + style} style={{width: (100 * value / maxTime) + '%'}}></div></div>
+                  <span className="val">{value.toFixed(1)} ns</span>
+                </div>
+              ))}
+            </React.Fragment>
+          );
+        })}
+      </div>
+      <table id="results" hidden={!rows}>
+        <thead><tr><th scope="col">First mismatch</th><th scope="col">Early exit</th><th scope="col">Patched</th></tr></thead>
+        <tbody>
+          {rows && rows.map((item, i) => (
+            <tr key={i}>
+              <td>{item.label} ({item.guess})</td>
+              <td>{item.early.toFixed(1)}</td>
+              <td>{item.patched.toFixed(1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </React.Fragment>
+  );
+}
+
+// ---- MISSION_05: session badge + live activity feed ----
+function ActivityFeed() {
+  const [rows, setRows] = useState(null);
+  const mySession = getCookie('pinlab_session');
+
+  async function refresh() {
+    try {
+      const data = await (await fetch('/activity')).json();
+      setRows(data.rows);
+    } catch (error) {
+      // server not reachable this tick -- leave the last known feed in place
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+    const interval = setInterval(refresh, 2500);
+    const onRefreshRequest = () => refresh();
+    window.addEventListener('pinlab-refresh-feed', onRefreshRequest);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('pinlab-refresh-feed', onRefreshRequest);
+    };
+  }, []);
+
+  return (
+    <React.Fragment>
+      <p className="session-badge"><span className="dot"></span>player id: <code id="session-id">{mySession || '…'}</code></p>
+      <ul className="feed" id="feed">
+        {!rows || !rows.length ? (
+          <li className="feed-empty">No attempts logged yet — try the checker in step 01.</li>
+        ) : rows.map((row, i) => (
+          <li key={i}>
+            <span className="t">{new Date(row.ts * 1000).toLocaleTimeString()}</span>
+            <span className="r">{row.session === mySession ? 'you' : row.session.slice(0, 12)}</span>
+            <span className={'outcome ' + (row.accepted ? 'yes' : 'no')}>{row.accepted ? 'accepted' : 'rejected'}</span>
+          </li>
+        ))}
+      </ul>
+    </React.Fragment>
+  );
+}
 
 // ---- guided tour: a first-visit walkthrough of the five sections above ----
 const TOUR_STEPS = [
@@ -675,51 +704,85 @@ const TOUR_STEPS = [
   {target: '#bench', text: 'This times both comparison functions with no network in the way, so you can see the real nanosecond-scale gap.'},
   {target: '#attack', text: 'The actual exploit: run this from a second terminal and watch a hidden PIN get recovered from nothing but timing.'},
   {target: '#how', text: "Three commands, start to finish, if you'd rather run the whole thing yourself right now."},
-  {target: '#activity', text: 'Everything you try in step 01 shows up here live, tied to your own session — open a second tab to see it happen.'},
+  {target: '#activity', text: 'Everything you try in step 01 shows up here live, tied to your own session — open a private window to see a second one happen (tabs in the same browser share a session).'},
 ];
-let tourIndex = 0;
-function showTourStep(i) {
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
-  const step = TOUR_STEPS[i];
-  const target = document.querySelector(step.target);
-  target.scrollIntoView({behavior: 'smooth', block: 'center'});
-  target.classList.add('tour-highlight');
-  find('tour-step').textContent = 'STEP ' + (i + 1) + ' / ' + TOUR_STEPS.length;
-  find('tour-text').textContent = step.text;
-  find('tour-next').textContent = i === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
-  const dots = find('tour-dots');
-  dots.replaceChildren();
-  for (let d = 0; d < TOUR_STEPS.length; d += 1) {
-    const dot = document.createElement('span');
-    if (d <= i) dot.className = 'done';
-    dots.append(dot);
+
+function GuidedTour() {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
+    if (!open) return;
+    const target = document.querySelector(TOUR_STEPS[step].target);
+    target.scrollIntoView({behavior: 'smooth', block: 'center'});
+    target.classList.add('tour-highlight');
+  }, [open, step]);
+
+  function start() { setStep(0); setOpen(true); }
+  function end() {
+    setOpen(false);
+    document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
+    try { localStorage.setItem('pinlab_tour_seen', '1'); } catch (error) { /* private window etc. */ }
   }
+  function next() {
+    if (step + 1 >= TOUR_STEPS.length) { end(); return; }
+    setStep(step + 1);
+  }
+
+  useEffect(() => {
+    window.pinlabStartTour = start;
+    try {
+      if (!localStorage.getItem('pinlab_tour_seen')) start();
+    } catch (error) { /* private window etc. -- just skip the auto-start */ }
+  }, []);
+
+  if (!open) return null;
+  return (
+    <React.Fragment>
+      <div className="tour-backdrop" id="tour-backdrop"></div>
+      <div className="tour" id="tour" role="dialog" aria-label="Guided tour">
+        <p className="step" id="tour-step">STEP {step + 1} / {TOUR_STEPS.length}</p>
+        <div className="dots" id="tour-dots">
+          {TOUR_STEPS.map((_, i) => <span key={i} className={i <= step ? 'done' : ''}></span>)}
+        </div>
+        <p id="tour-text">{TOUR_STEPS[step].text}</p>
+        <div className="actions">
+          <button className="ghost" id="tour-skip" type="button" onClick={end}>Skip</button>
+          <button id="tour-next" type="button" onClick={next}>{step === TOUR_STEPS.length - 1 ? 'Done' : 'Next'}</button>
+        </div>
+      </div>
+    </React.Fragment>
+  );
 }
-function startTour() {
-  tourIndex = 0;
-  find('tour').hidden = false;
-  find('tour-backdrop').hidden = false;
-  showTourStep(tourIndex);
+
+// ---- achievement toasts ----
+function ToastHost() {
+  const [toasts, setToasts] = useState([]);
+  useEffect(() => {
+    const onToast = event => {
+      const id = Math.random();
+      setToasts(current => [...current, {id, ...event.detail}]);
+      setTimeout(() => setToasts(current => current.filter(t => t.id !== id)), 2800);
+    };
+    window.addEventListener('pinlab-toast', onToast);
+    return () => window.removeEventListener('pinlab-toast', onToast);
+  }, []);
+  return toasts.map(t => (
+    <div key={t.id} className={'toast' + (t.kind === 'bad' ? ' bad' : '')}>{t.text}</div>
+  ));
 }
-function endTour() {
-  find('tour').hidden = true;
-  find('tour-backdrop').hidden = true;
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
-  try { localStorage.setItem('pinlab_tour_seen', '1'); } catch (error) { /* private window etc. */ }
-}
-find('tour-next').addEventListener('click', () => {
-  tourIndex += 1;
-  if (tourIndex >= TOUR_STEPS.length) { endTour(); return; }
-  showTourStep(tourIndex);
-});
-find('tour-skip').addEventListener('click', endTour);
-find('replay-tour').addEventListener('click', event => {
+
+ReactDOM.createRoot(document.getElementById('checker-root')).render(<PinChecker />);
+ReactDOM.createRoot(document.getElementById('bench-root')).render(<Benchmark />);
+ReactDOM.createRoot(document.getElementById('activity-root')).render(<ActivityFeed />);
+ReactDOM.createRoot(document.getElementById('tour-root')).render(<GuidedTour />);
+ReactDOM.createRoot(document.getElementById('toast-host')).render(<ToastHost />);
+
+document.getElementById('replay-tour').addEventListener('click', event => {
   event.preventDefault();
-  startTour();
+  window.pinlabStartTour();
 });
-try {
-  if (!localStorage.getItem('pinlab_tour_seen')) startTour();
-} catch (error) { /* private window etc. -- just skip the auto-start */ }
 </script>
 </body>
 </html>

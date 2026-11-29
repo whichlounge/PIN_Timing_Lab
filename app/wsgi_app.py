@@ -26,6 +26,7 @@ steps and an example file to copy from.
 """
 import json
 import secrets
+from http.cookies import SimpleCookie
 from pathlib import Path
 
 from patched_server import (
@@ -94,7 +95,9 @@ def application(environ, start_response):
             return _json_response(start_response, "404 Not Found", {"error": "not found"})
         body = asset_path.read_bytes()
         headers = [("Content-Type", content_type), ("Content-Length", str(len(body)))]
-        if path == "/" and "pinlab_session" not in raw_cookie:
+        existing_cookie = SimpleCookie()
+        existing_cookie.load(raw_cookie)
+        if path == "/" and "pinlab_session" not in existing_cookie:
             new_id = secrets.token_hex(6)
             # No HttpOnly -- see the note in patched_server.py on why the
             # page needs to be able to read this itself.

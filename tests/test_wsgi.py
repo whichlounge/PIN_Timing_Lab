@@ -60,6 +60,20 @@ class WsgiTests(unittest.TestCase):
         names = [name for name, _ in headers]
         self.assertIn("Set-Cookie", names)
 
+    def test_a_cookie_that_merely_contains_the_name_is_not_mistaken_for_it(self):
+        # Regression test: the "does this visitor already have a session?"
+        # check used to be a raw substring search on the whole Cookie
+        # header, so an unrelated cookie whose name or value happened to
+        # contain the text "pinlab_session" (e.g. a tracking cookie) would
+        # be mistaken for a real session and silently skip setting one.
+        status, _, headers = self.request(
+            "/", method="GET",
+            cookie="analytics_id=pinlab_session_tracker_demo",
+        )
+        self.assertEqual(status, "200 OK")
+        names = [name for name, _ in headers]
+        self.assertIn("Set-Cookie", names)
+
     def test_attack_routes_accept_and_reject_and_are_never_rate_limited(self):
         for path, secret in (
             ("/check-vulnerable", ATTACK_SECRET_VULNERABLE),
