@@ -190,10 +190,24 @@ server's memory, and gone the moment the process restarts. There's no persistenc
 schedule, or revocation beyond "restart the server," which is the right amount of key management
 for a stateless classroom demo and not something we'd claim is production-ready.
 
-## What's left before submission
+## Deployment & Hosting
 
-We haven't created a GitHub repository or a hosted deployment yet — `patched_server.py` already
-reads `HOST` and `PORT` from the environment, so it's ready to deploy as soon as we pick a host.
+The PIN Timing Attack application is being prepared for cloud deployment using PythonAnywhere.
+
+### Deployment Components
+- **Backend:** Python HTTP server
+- **Frontend:** HTML, CSS and JavaScript
+- **Authentication:** PIN-based authentication
+- **Security:** Vulnerable and constant-time PIN comparison implementations
+- **Database:** SQLite for activity logging
+
+### Deployment Objectives
+1. Make the application publicly accessible.
+2. Demonstrate timing-based PIN recovery through HTTP requests.
+3. Compare vulnerable and patched authentication endpoints.
+4. Verify that activity logging and security mechanisms work in the hosted environment.
+
+**Deployment Status:** In Progress.
 
 ## Questions we made sure we could answer
 
