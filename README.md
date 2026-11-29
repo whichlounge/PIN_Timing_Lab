@@ -133,6 +133,8 @@ PIN_Timing_Lab/
 ├── README.md                    this file
 ├── app/                         the live demo — run this
 │   ├── patched_server.py        the server: every route, the session/lockout layer, the DB
+│   ├── wsgi_app.py              same routes, as a WSGI app — for hosts like PythonAnywhere
+│   ├── pythonanywhere_wsgi_example.py   the two lines to paste into PythonAnywhere's config
 │   ├── timing_benchmark.py      in-process nanosecond benchmark
 │   ├── index.html               the web page
 │   ├── attack_chart.svg         chart of our recorded attack run
@@ -141,7 +143,8 @@ PIN_Timing_Lab/
 │   ├── attack.py                recovers a PIN from timing alone
 │   └── attack_results.csv       raw data from our recorded run
 ├── tests/
-│   └── test_demo.py             13 unit tests covering every route, the lockout, and the feed
+│   ├── test_demo.py             13 unit tests covering every route, the lockout, and the feed
+│   └── test_wsgi.py             6 more tests proving the WSGI entry point matches it exactly
 └── report/                      write-up material
     ├── data_flow.svg            diagram of every route and what it guards
     ├── slides.html              short slide deck (open in a browser, or print to PDF)
@@ -190,24 +193,47 @@ server's memory, and gone the moment the process restarts. There's no persistenc
 schedule, or revocation beyond "restart the server," which is the right amount of key management
 for a stateless classroom demo and not something we'd claim is production-ready.
 
-## Deployment & Hosting
+## Deploying to PythonAnywhere
 
-The PIN Timing Attack application is being prepared for cloud deployment using PythonAnywhere.
+`patched_server.py` opens its own listening socket (`ThreadingHTTPServer`), which works great
+locally but doesn't fit PythonAnywhere's free tier: a free account can't bind an arbitrary port,
+it can only hand PythonAnywhere a **WSGI application object** that their own server calls per
+request. So we added `app/wsgi_app.py` — not a second copy of the demo, just a thin adapter that
+calls the exact same functions (`leaky_compare`, `compare_digest`, the session/lockout layer, the
+SQLite log) through WSGI's calling convention instead of a raw socket. `tests/test_wsgi.py` checks
+that every route behaves identically through both entry points.
 
-### Deployment Components
-- **Backend:** Python HTTP server
-- **Frontend:** HTML, CSS and JavaScript
-- **Authentication:** PIN-based authentication
-- **Security:** Vulnerable and constant-time PIN comparison implementations
-- **Database:** SQLite for activity logging
+Steps, assuming a free PythonAnywhere account:
 
-### Deployment Objectives
-1. Make the application publicly accessible.
-2. Demonstrate timing-based PIN recovery through HTTP requests.
-3. Compare vulnerable and patched authentication endpoints.
-4. Verify that activity logging and security mechanisms work in the hosted environment.
+1. **Get the code onto PythonAnywhere.** Open a Bash console there and run
+   `git clone <your-repo-url>` (outbound access to github.com is allowed on the free tier).
+2. **Web tab → Add a new web app → Manual configuration → Python 3.1x** (skip the
+   Django/Flask options — this project doesn't use a framework).
+3. **Set the working directory** to the repo's `app/` folder.
+4. **Edit the WSGI configuration file** (the link is on the same Web tab page). Replace its
+   contents with the two real lines from `app/pythonanywhere_wsgi_example.py` — point
+   `project_app_dir` at your actual path (something like
+   `/home/yourusername/PIN_Timing_Lab/app`), then `from wsgi_app import application`.
+5. **Reload the web app** (green button, top of the Web tab). Your demo is now live at
+   `yourusername.pythonanywhere.com`.
 
-**Deployment Status:** In Progress.
+Two things worth knowing about this path:
+
+- `activity.db` and the in-memory lockout state reset whenever the web app reloads — expected for
+  a free-tier host, and already how we described this log elsewhere (a convenience feed, not a
+  security record).
+- The attack secrets normally printed to the console on startup (for our own grading/verification)
+  won't appear anywhere on a WSGI host, since nothing calls `patched_server.py` as `__main__` here.
+  That's fine for the hosted copy — we still have the printed secrets from our local runs, and the
+  routes behave identically either way.
+
+We also considered Render, which needs no code changes (the socket server already reads `HOST`
+and `PORT` from the environment), but its free web services now require a card on file, which is
+why we went with PythonAnywhere instead.
+
+## What's left before submission
+
+A GitHub repository and the PythonAnywhere deployment above are the last two pieces.
 
 ## Questions we made sure we could answer
 
