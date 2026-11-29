@@ -90,17 +90,25 @@ def recent_attempts(limit=16):
     ]
 
 
-def session_label(handler):
-    """Read the session cookie if the caller sent one. We never mint a new
-    one here -- only GET / does that -- so script traffic that never visits
-    the page (attack.py, curl) is logged under one shared label instead of
-    one meaningless new id per request."""
-    raw = handler.headers.get("Cookie", "")
+def cookie_session_label(raw_cookie_header):
+    """Read the session cookie out of a raw Cookie header, if the caller
+    sent one. We never mint a new one here -- only GET / does that -- so
+    script traffic that never visits the page (attack.py, curl) is logged
+    under one shared label instead of one meaningless new id per request.
+    Pulled out as its own function (rather than reading straight off a
+    socket-server Handler) so both entry points -- the raw socket server
+    below and app/wsgi_app.py, used for hosts like PythonAnywhere that only
+    accept a WSGI callable -- share one implementation instead of two
+    copies that could quietly drift apart."""
     cookie = SimpleCookie()
-    cookie.load(raw)
+    cookie.load(raw_cookie_header)
     if "pinlab_session" in cookie:
         return cookie["pinlab_session"].value
     return "no-session (script)"
+
+
+def session_label(handler):
+    return cookie_session_label(handler.headers.get("Cookie", ""))
 
 
 def check_lockout(label):
